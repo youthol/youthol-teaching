@@ -1,2 +1,2 @@
-def add_todo(items, ttle):
-    items.append(ttle)
+def add_todo(items, title):
+    items.append(title)
