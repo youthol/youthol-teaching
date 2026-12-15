@@ -1,1 +1,1 @@
-step 4: style: 调整空行格式
+step 5: docs: 补充积分规则说明
