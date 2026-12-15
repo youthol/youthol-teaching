@@ -1,1 +1,1 @@
-step 8: docs: 补充常见问题
+step 9: chore: 更新内部版本号 1.3
