@@ -6,20 +6,38 @@
 
 ---
 
-## 快速开始
+## 零基础快速开始（完全不懂 Git 也能跟着做）
 
-### 1. Fork 并克隆仓库
+> 想要看 **纯鼠标 VS Code 动图演示**（克隆、切分支、看 Diff 提交、解冲突、Stash、Amend），请先对照青春在线内部 Wiki：[《Git 教学》](https://wiki.youthol.com.cn/doc/git-jiao-xue-Ps1yeCy5se)。
 
-1. 点击右上角 **Fork**，将本仓库复刻到你自己的 GitHub 账号下。
-2. 克隆你自己的仓库到本地，并拉取所有场景分支：
+### 第 0 步：电脑准备（只需做一次）
 
-```bash
-git clone https://github.com/<你的GitHub用户名>/youthol-teaching.git
-cd youthol-teaching
-git fetch --all --tags
-```
+1. 安装 [Git](https://git-scm.com/downloads)（一路点 Next）和 [VS Code](https://code.visualstudio.com/)，并注册一个 [GitHub](https://github.com/) 账号。
+2. 打开 VS Code → 顶部菜单 `终端` → `新建终端`，配置你的名字和邮箱（不配这一步后面无法提交）：
+   ```bash
+   git config --global user.name "你的名字或GitHub用户名"
+   git config --global user.email "你的GitHub注册邮箱"
+   ```
 
-> 提示：如果后续主仓库更新了题目，可以添加上游仓库同步：
+### 第 1 步：在 GitHub 网页上 Fork 本仓库
+
+1. 点击本页面右上角的 **Fork** → 点击绿色 **Create fork**，把仓库复制到你自己名下。
+2. 跳转到你自己账号的仓库后，点击绿色 **Code** 按钮，复制 **HTTPS** 链接（形如 `https://github.com/<你的用户名>/youthol-teaching.git`）。
+
+### 第 2 步：把仓库克隆（Clone）到本地电脑
+
+- **方式 A：VS Code 纯鼠标操作（推荐新手）**
+  1. 打开空白 VS Code → 点最左侧 **源代码管理** 图标 → 点蓝色 **Clone Repository**。
+  2. 粘贴第 1 步复制的链接回车 → 选一个本地保存文件夹点 **OK** → 完成后点右下角 **Open** 打开。
+  3. 点击 `Changes` 右上角 **`...`** → **Fetch**，拉取全部练习分支。
+- **方式 B：命令行操作**
+  ```bash
+  git clone https://github.com/<你的GitHub用户名>/youthol-teaching.git
+  cd youthol-teaching
+  git fetch --all --tags
+  ```
+
+> 提示：如果后续官方主仓库更新了题目，可以添加上游仓库同步：
 > ```bash
 > git remote add upstream https://github.com/youthol/youthol-teaching.git
 > git fetch upstream --tags
