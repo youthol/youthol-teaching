@@ -1,1 +1,1 @@
-step 5: docs: 补充积分规则说明
+step 6: chore: 更新内部版本号 1.2
