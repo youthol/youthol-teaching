@@ -1,0 +1,141 @@
+name: PR 自动验收检查
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  verify-pr:
+    name: 检查分支、目录与提交规范
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run PR checks and post summary
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const prNumber = context.payload.pull_request.number;
+            const headRef = context.payload.pull_request.head.ref;
+            const baseSha = context.payload.pull_request.base.sha;
+            const headSha = context.payload.pull_request.head.sha;
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number: prNumber,
+              per_page: 100
+            });
+
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number: prNumber,
+              per_page: 100
+            });
+
+            const results = [];
+            let allPassed = true;
+
+            // 1. 分支名检查
+            const branchOk = /^stu\/[A-Za-z0-9._-]+$/.test(headRef);
+            if (branchOk) {
+              results.push(`- ✅ **分支命名规范**：\`${headRef}\` 符合 \`stu/<id>\` 规范`);
+            } else {
+              allPassed = false;
+              results.push(`- ❌ **分支命名规范**：当前源分支为 \`${headRef}\`，请切出 \`stu/<你的ID>\` 分支提交 PR（不要直接用 \`main\`）`);
+            }
+
+            // 2. 改动范围检查（只能动一个 stu/<id>/ 目录）
+            const filePaths = files.map(f => f.filename);
+            const invalidFiles = filePaths.filter(p => !/^stu\/[^/]+\/.+/.test(p));
+            const stuDirs = new Set(
+              filePaths
+                .filter(p => /^stu\/[^/]+\/.+/.test(p))
+                .map(p => p.split('/')[1])
+            );
+
+            if (filePaths.length === 0) {
+              allPassed = false;
+              results.push(`- ❌ **改动文件检查**：PR 中没有任何文件改动`);
+            } else if (invalidFiles.length > 0) {
+              allPassed = false;
+              results.push(`- ❌ **改动范围检查**：检测到修改了非个人目录文件：${invalidFiles.map(f => `\`${f}\``).join(', ')}。请只修改 \`stu/<你的ID>/\` 下的文件`);
+            } else if (stuDirs.size > 1) {
+              allPassed = false;
+              results.push(`- ❌ **改动范围检查**：同时修改了多个成员目录（${[...stuDirs].map(d => `\`stu/${d}/\``).join(', ')}），请只提交你自己的目录`);
+            } else {
+              const dirName = [...stuDirs][0];
+              results.push(`- ✅ **改动范围检查**：仅修改了个人目录 \`stu/${dirName}/\`（共 ${filePaths.length} 个文件）`);
+            }
+
+            // 3. 文件非空检查
+            const emptyFiles = files.filter(f => f.status !== 'removed' && f.additions === 0);
+            if (emptyFiles.length > 0) {
+              allPassed = false;
+              results.push(`- ❌ **文件内容检查**：以下文件为空，请写一点自我介绍：${emptyFiles.map(f => `\`${f.filename}\``).join(', ')}`);
+            } else if (filePaths.length > 0) {
+              results.push(`- ✅ **文件内容检查**：提交的文件均包含有效内容`);
+            }
+
+            // 4. Commit Message 规范检查
+            const ccRegex = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._-]+\))?!?:\s+.+/;
+            const badCommits = commits.filter(c => {
+              const title = c.commit.message.split('\n')[0].trim();
+              if (title.startsWith('Merge ')) return false;
+              return !ccRegex.test(title);
+            });
+
+            if (badCommits.length === 0) {
+              results.push(`- ✅ **Commit 规范检查**：全部 ${commits.length} 条提交均符合 Conventional Commits 规范`);
+            } else {
+              allPassed = false;
+              const examples = badCommits
+                .slice(0, 3)
+                .map(c => `\`${c.sha.slice(0, 7)}\` (${c.commit.message.split('\n')[0].trim()})`)
+                .join('、');
+              results.push(`- ❌ **Commit 规范检查**：以下提交不符合 \`<type>: <说明>\` 格式：${examples}。可用 \`git commit --amend\` 或 \`git rebase -i\` 修正`);
+            }
+
+            const marker = '<!-- youthol-pr-check -->';
+            const header = allPassed
+              ? '### 🎉 PR 自动验收通过！\n\n各项检查均已达标，等待学长/学姐 Review 并合并即可。'
+              : '### ⚠️ PR 自动验收未通过\n\n请根据以下提示在本地修正并重新推送（`git push` 后本检查会自动重跑）：';
+
+            const body = `${marker}\n${header}\n\n${results.join('\n')}\n\n---\n<sub>由 youthol-teaching 自动验收脚本生成</sub>`;
+
+            const comments = await github.rest.issues.listComments({
+              owner,
+              repo,
+              issue_number: prNumber
+            });
+            const existing = comments.data.find(c => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: prNumber,
+                body
+              });
+            }
+
+            if (!allPassed) {
+              core.setFailed('PR 自动验收未通过，请查看 PR 评论中的修改建议。');
+            }
